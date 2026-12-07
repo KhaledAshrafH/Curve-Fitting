@@ -1,92 +1,135 @@
-# Curve Fitting Genetic Algorithm
+<div align="center">
 
-This program implements a genetic algorithm for curve fitting using a polynomial equation. The goal is to find the best coefficients for the polynomial equation that minimize the distance between the curve and a given set of data points. The genetic algorithm is used to search for the optimal solution by evolving a population of candidate solutions.
+<img src="assets/cover.png" alt="Curve Fitting cover" width="100%" />
 
-## Input Format
+# Curve Fitting
 
-The input file should have the following format:
+**Evolves polynomial coefficients for a set of data points with a real-coded genetic algorithm in C++20: tournament selection, single-point crossover, non-uniform mutation and elitist replacement.**
 
+<p>
+  <img src="https://img.shields.io/badge/C%2B%2B-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++" />
+  <img src="https://img.shields.io/badge/CMake-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="CMake" />
+</p>
+
+<a href="https://khaledashraf.vercel.app/en/projects/curve-fitting"><b>Portfolio</b></a> &nbsp;•&nbsp; <a href="https://github.com/KhaledAshrafH/Curve-Fitting/issues"><b>Report an Issue</b></a>
+
+</div>
+
+---
+
+## 📖 About
+
+**Curve Fitting** finds the coefficients of a polynomial of degree *d* that fits a set of data points, using a **real-coded genetic algorithm** written in C++20. Instead of solving the least-squares normal equations, it evolves a population of candidate coefficient vectors, scored by their **mean squared error**, through tournament selection, crossover, **non-uniform mutation** and elitist replacement. The program reads any number of datasets from one input file and writes a coefficient vector and its error for each one to `output.txt`.
+
+## 🧬 Algorithm
+
+| Step | Implementation |
+|---|---|
+| **Encoding** | Real-valued chromosome `[a₀, a₁, …, a_d]`: *d* + 1 `long double` genes, initialised uniformly in **[−10, 10]** |
+| **Objective** | MSE = (1/n) · Σ (P(xᵢ) − yᵢ)², with P(x) = a₀ + a₁x + … + a_d·xᵈ |
+| **Fitness** | 1 / MSE (higher is better) |
+| **Population** | 40 chromosomes, 20 offspring per generation |
+| **Selection** | **Tournament**: the population is sorted by fitness, and each of the 20 tournaments draws 20 candidates at random (with replacement) from ranks 1–38 and compares their fitness |
+| **Crossover** | **Single-point (tail swap)**: every pair of offspring is crossed with probability `Pc = 0.5`; a cut *k* ∈ [0, *d* − 2] is drawn and genes *k*…*d* are swapped |
+| **Mutation** | **Non-uniform**, per gene with probability `Pm = 0.05`; the step shrinks as the generation count *t* approaches *T* |
+| **Replacement** | **Elitist**: the population is sorted by fitness and the 20 offspring take the place of half of it, so the other half survives unchanged |
+| **Termination** | 100 generations per dataset |
+
+### One generation
+
+```mermaid
+flowchart LR
+    I["Initialise 40 chromosomes<br/>genes in [−10, 10]"] --> E["Evaluate<br/>fitness = 1 / MSE"]
+    E --> S["Tournament selection<br/>20 offspring"]
+    S --> C["Single-point crossover<br/>Pc = 0.5"]
+    C --> M["Non-uniform mutation<br/>Pm = 0.05"]
+    M --> R["Elitist replacement"]
+    R -- "100 generations" --> E
+    R --> O["Coefficients and MSE<br/>to output.txt"]
 ```
-Number of datasets
-Number of data points and polynomial degree for each dataset
-x-coordinate and y-coordinate for each data point
+
+### Non-uniform mutation
+
+For each gene selected for mutation, the lower and upper bounds `L` and `U` are the smallest and largest genes of the same chromosome:
+
+```text
+r ~ U(0, 1)
+if r ≤ 0.5:  y = gene − L,   gene' = gene − Δ(t, y)
+else:        y = U − gene,   gene' = gene + Δ(t, y)
+
+Δ(t, y) = y · (1 − r^((1 − t/T)^b)),   T = 100, b = 2
 ```
 
-For example:
+Early on, Δ can cover the whole distance to the bound (exploration). As *t* approaches *T* the exponent goes to 0, so Δ shrinks towards 0 and the search turns into fine-tuning around the current solutions.
 
-```
-1
+## 📥 Input / 📤 Output
 
-4 2
+The program reads `input.txt` from the working directory:
 
-1 5
+```text
+1          ← number of datasets
+4 2        ← number of points, polynomial degree
+1 5        ← x y
 2 8
 3 13
 4 20
 ```
 
-This example represents one dataset with 4 data points and a polynomial degree of 2. The data points are (1, 5), (2, 8), (3, 13), and (4, 20).
+These four points lie exactly on y = x² + 4, so the ideal answer is `[4, 0, 1]`. The sample file [`cmake-build-debug/input.txt`](cmake-build-debug/input.txt) holds **5 datasets**: the same **64 points** (x = 0.0 to 6.3 in steps of 0.1) fitted with polynomials of degree **3, 5, 6, 4 and 10**.
 
-## Chromosome Encoding and Objective Function
+For each dataset, `output.txt` receives the coefficients (a₀ first, 2 decimals) and the error:
 
-The solution is encoded as a chromosome using a floating-point representation of the polynomial coefficients. The genes represent the coefficients of the polynomial equation.
-
-The objective function is the mean square error between the curve defined by the polynomial equation and the given data points. The fitness of a chromosome is calculated as the inverse of the total error, with higher fitness indicating a better solution.
-
-## Genetic Algorithm Parameters
-
-The following parameters are used in the genetic algorithm:
-
-- Population size (`populationSize`): The number of chromosomes in each population.
-- Number of iterations (`numOfIterations`): The maximum number of generations the algorithm will run.
-- Crossover probability (`Pc`): The probability of performing crossover during reproduction.
-- Mutation probability (`Pm`): The probability of performing mutation on a chromosome.
-
-## Genetic Algorithm Steps
-
-The genetic algorithm follows these steps:
-
-1. **Initialization**: Initialize the population of chromosomes with random coefficients within the range \[-10, 10\].
-1. **Individual Evaluation**: Calculate the fitness of each chromosome by evaluating the mean square error between the curve defined by the polynomial equation and the data points.
-1. **Selection**: Select the best chromosomes from the population using tournament selection.
-1. **Crossover**: Apply crossover between selected chromosomes with a probability of `Pc`.
-1. **Mutation**: Perform mutation on the offspring chromosomes with a probability of `Pm`. The mutation is non-uniform, and the range of the mutation depends on the current iteration.
-1. **Reproduction**: Replace the current population with the offspring chromosomes, preserving the best solutions using elitism.
-1. Repeat steps 2 to 6 for the specified number of iterations.
-1. Sort the final population based on fitness and output the best solution for each dataset.
-
-## Output Format
-
-The program outputs the results for each dataset, including the dataset index, the coefficients of the polynomial equation, and its mean square error. The output format is as follows:
-
-```
-Testcase <dataset index>:
-The Coefficients: [ <coefficient1> , <coefficient2> , ... ]
-Mean Square Error: <mean square error>
-```
-
-For example:
-
-```
+```text
 Testcase 1:
-The Coefficients: [ 2.48 , 0.95 , 0.05 ]
-Mean Square Error: 0.32456789012345678900
+The Coefficients: [ a0 , a1 , a2 , a3 ]
+Mean Square Error: <value>
 ```
 
-## Running the Program
+## 🛠️ Tech Stack
 
-To run the program, make sure you have the input file in the specified format. You can modify the input file directly or create a new file. Additionally, ensure that the necessary libraries are included, such as `<bits/stdc++.h>`.
+| Area | Technologies |
+|---|---|
+| **Language** | C++20 |
+| **Build** | CMake, CLion |
+| **Concepts** | Real-coded genetic algorithm, Tournament selection, Single-point crossover, Non-uniform mutation, Elitist replacement, Mean squared error |
 
-Compile and run the program, and the results will be written to the output file specified in the code (`output.txt` in this case).
+## 📁 Project Structure
 
-## Conclusion
+```text
+Curve-Fitting
+├── main.cpp               # Chromosome (genes, MSE, fitness) and GA (selection, crossover, mutation, elitism)
+├── CMakeLists.txt         # C++20, target curveFitting
+└── cmake-build-debug/
+    └── input.txt          # sample datasets (5 × 64 points)
+```
 
-The curve fitting genetic algorithm implemented in this program utilizes tournament selection, 2-point crossover, non-uniform mutation, and elitist replacement to find the best coefficients for a polynomial equation that minimizes the distance to given data points. By adjusting the parameters of the genetic algorithm, such as population size and number of iterations, you can explore different trade-offs between exploration and exploitation in the search for the optimal solution. The genetic algorithm provides an effective approach for solving curve fitting problems by iteratively evolving a population of candidate solutions to improve the fitness and convergence towards the optimal solution.
+## 🚀 Getting Started
 
-## Contributing
+```bash
+git clone https://github.com/KhaledAshrafH/Curve-Fitting.git
+cd Curve-Fitting
+g++ -std=c++20 -O2 main.cpp -o curve_fitting
+cp cmake-build-debug/input.txt .
+./curve_fitting            # writes output.txt
+```
 
-Contributions are welcome! If you find any issues or have suggestions for improvement, please open an issue or submit a pull request.
+With CMake: `cmake -B build && cmake --build build`, then run `build/curveFitting` from the folder that contains `input.txt`. With the `-O2` build, a run over the five sample datasets takes about 25 s on one core.
 
-## License
+Tune the GA with the constants at the top of `main.cpp`:
 
-This program is licensed under the [MIT License](LICENSE.md).
+```cpp
+const int    populationSize = 40, numOfIterations = 100;
+const double Pc = 0.5, Pm = 0.05;
+```
+
+## 📄 License
+
+Distributed under the **MIT License**. See [`LICENSE.md`](LICENSE.md) for details.
+
+---
+
+<div align="center">
+  <sub>Built by <a href="https://github.com/KhaledAshrafH">Khaled Ashraf</a> &nbsp;·&nbsp; <a href="https://khaledashraf.vercel.app/en">Portfolio</a> &nbsp;·&nbsp; <a href="https://linkedin.com/in/5aleda4rf">LinkedIn</a></sub>
+  <br />
+  <sub>If you find this project useful, consider giving it a ⭐</sub>
+</div>
