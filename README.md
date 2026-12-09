@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/cover.png" alt="Curve Fitting cover" width="100%" />
+<img src="Curve-Fitting-cover-rounded.png" alt="Curve Fitting cover" width="100%" />
 
 # Curve Fitting
 
